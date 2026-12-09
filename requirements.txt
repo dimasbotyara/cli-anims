@@ -1,0 +1,9 @@
+# cli-anims has no third-party dependencies: every animation runs on the
+# Python standard library only (Python 3.8+).
+#
+# Standard-library modules that are platform-specific:
+#   curses, termios, tty, select - Linux, macOS, Termux
+#   msvcrt                       - Windows
+#
+# The file is intentionally empty so that `pip install -r requirements.txt`
+# always succeeds on a fresh checkout.

@@ -1,0 +1,45 @@
+name: Release
+
+# Push a tag like `v1.2.3` and CI builds, verifies and publishes
+# the GitHub Release with the archive attached automatically.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Syntax check (all animations)
+        run: python -m compileall -q .
+
+      - name: Dependencies install check
+        run: pip install -r requirements.txt
+
+      - name: Launcher smoke test
+        run: printf 'q\n' | python main.py
+
+      - name: Build release archive
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix="cli-anims/" \
+            -o "dist/cli-anims-${GITHUB_REF_NAME}.zip" HEAD
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/cli-anims-${GITHUB_REF_NAME}.zip" \
+            --title "cli-anims ${GITHUB_REF_NAME}" \
+            --generate-notes

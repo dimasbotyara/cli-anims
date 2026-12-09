@@ -2,6 +2,14 @@
 
 A collection of terminal animations in pure Python: no dependencies, just the standard library and ANSI truecolor.
 
+## Download
+
+Grab the latest archive from the [Releases](https://github.com/dimasbotyara/cli-anims/releases) page, unpack it anywhere and run `python3 main.py` — no installation needed. Every tag pushed to the repository (`v*`) automatically builds and publishes a release via CI.
+
+## Dependencies
+
+None beyond the Python standard library (Python 3.8+). [`requirements.txt`](requirements.txt) is intentionally empty, so `pip install -r requirements.txt` succeeds on a fresh checkout. All data is generated procedurally at runtime — the project ships no images, sounds, fonts or other binary assets, and it writes no configuration or state files to disk.
+
 ## Running
 
 Run `python3 main.py` and select an animation with ↑/↓ and Enter (or type its number if curses is unavailable). Ctrl+C clears the screen and exits without reopening the menu. To run an animation directly:
