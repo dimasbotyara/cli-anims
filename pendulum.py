@@ -182,6 +182,13 @@ def main():
             time.sleep(0.04)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         if old is not None and fd is not None:
             import termios

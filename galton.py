@@ -14,7 +14,7 @@ def read_key():
     import select
     try:
         fd = sys.stdin.fileno()
-    except (ValueError, OSError):
+    except (AttributeError, ValueError, OSError):
         return None
     if not select.select([fd], [], [], 0)[0]:
         return None
@@ -182,7 +182,10 @@ class Galton:
 
 
 def main():
-    fd = sys.stdin.fileno()
+    try:
+        fd = sys.stdin.fileno()
+    except (AttributeError, ValueError, OSError):
+        fd = -1  # stdin закрыт/отсутствует — без клавиш и cbreak
     old = None
     if os.name != 'nt':
         try:
@@ -221,6 +224,13 @@ def main():
             time.sleep(0.04)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         if old is not None:
             import termios

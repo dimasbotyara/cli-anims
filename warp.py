@@ -1,4 +1,4 @@
-import math, random, time, sys, os
+import random, time, sys, os
 
 def main():
     try:
@@ -64,6 +64,13 @@ def main():
             time.sleep(0.03)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         sys.stdout.write('\033[0m\033[?25h\n')
 

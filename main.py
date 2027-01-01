@@ -1,5 +1,6 @@
 """Pick and run one terminal animation."""
 from pathlib import Path
+import os
 import subprocess
 import sys
 
@@ -42,11 +43,14 @@ def menu(screen, animations):
 
 
 def choose(animations):
-    if curses and sys.stdin.isatty() and sys.stdout.isatty():
+    if (curses and sys.stdin is not None and sys.stdout is not None
+            and sys.stdin.isatty() and sys.stdout.isatty()):
         try:
             return curses.wrapper(menu, animations)
         except curses.error:
             pass  # Terminal cannot display the interactive menu.
+    if sys.stdin is None:
+        return None  # No input at all (stdin closed) — nothing to choose.
     for number, path in enumerate(animations, 1):
         print(f'{number:2}. {path.stem}')
     while True:
@@ -65,14 +69,24 @@ def choose(animations):
 def main():
     launcher = Path(__file__).resolve()
     animations = sorted(p for p in launcher.parent.glob('*.py') if p != launcher)
+    if not animations:
+        print('No animation files found next to main.py.')
+        return 0
     try:
         path = choose(animations)
         if path:
             return subprocess.run([sys.executable, str(path)]).returncode
     except (KeyboardInterrupt, EOFError):
         pass
+    except BrokenPipeError:
+        # The reader of our output went away — head for /dev/null quietly,
+        # otherwise the interpreter complains again while flushing stdout.
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
-        if sys.stdout.isatty():
+        if sys.stdout is not None and sys.stdout.isatty():
             print('\033[0m\033[?25h\033[2J\033[H', end='', flush=True)
 
 

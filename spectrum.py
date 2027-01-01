@@ -11,7 +11,10 @@ def read_key():
             return None
         return msvcrt.getwch().lower()
     import select
-    fd = sys.stdin.fileno()
+    try:
+        fd = sys.stdin.fileno()
+    except (AttributeError, ValueError, OSError):
+        return None  # нет stdin — клавиш не будет
     if not select.select([fd], [], [], 0)[0]:
         return None
     data = os.read(fd, 32)
@@ -40,7 +43,7 @@ TRACKS = [
 class Spectrum:
     def __init__(self, w, h):
         self.w, self.h = w, h
-        self.hb = max(3, h - 2)                 # высота области столбиков
+        self.hb = max(1, h - 2)                 # высота области столбиков
         self.n = max(8, min(50, (w - 2) // 2))  # число полос
         self.level = [0.0] * self.n             # сглаженные высоты
         self.peak = [0.0] * self.n              # peak-hold шапки
@@ -64,7 +67,7 @@ class Spectrum:
     def resize(self, w, h):
         # число полос и высота меняются — значения сохраняем, насколько можно
         n = max(8, min(50, (w - 2) // 2))
-        hb = max(3, h - 2)
+        hb = max(1, h - 2)
         lvl, pk = self.level[:n], self.peak[:n]
         lvl += [0.0] * (n - len(lvl))
         pk += [0.0] * (n - len(pk))
@@ -157,14 +160,17 @@ class Spectrum:
 
 
 def main():
-    fd = sys.stdin.fileno()
+    try:
+        fd = sys.stdin.fileno()
+    except (AttributeError, ValueError, OSError):
+        fd = -1  # stdin закрыт/отсутствует — без клавиш и cbreak
     old = None
     if os.name != 'nt':
         import termios, tty
         try:
             old = termios.tcgetattr(fd)
             tty.setcbreak(fd)
-        except termios.error:
+        except (termios.error, ValueError):  # ValueError — если fd не настоящий
             old = None
     sys.stdout.write("\033[?25l\033[2J")
     sp = None
@@ -177,7 +183,7 @@ def main():
             last = now
             try:
                 sz = os.get_terminal_size()
-                w, h = sz.columns, sz.lines
+                w, h = max(2, sz.columns), max(2, sz.lines)
             except OSError:
                 w, h = 80, 24
             if sp is None or (w, h) != last_size:
@@ -199,6 +205,13 @@ def main():
             time.sleep(0.035)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         if old is not None:
             import termios

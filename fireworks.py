@@ -11,7 +11,10 @@ def read_key():
             return None
         return msvcrt.getwch().lower()
     import select
-    fd = sys.stdin.fileno()
+    try:
+        fd = sys.stdin.fileno()
+    except (AttributeError, ValueError, OSError):
+        return None  # нет stdin — клавиш не будет
     if not select.select([fd], [], [], 0)[0]:
         return None
     data = os.read(fd, 32)
@@ -142,14 +145,17 @@ class Fireworks:
 
 
 def main():
-    fd = sys.stdin.fileno()
+    try:
+        fd = sys.stdin.fileno()
+    except (AttributeError, ValueError, OSError):
+        fd = -1  # stdin закрыт/отсутствует — без клавиш и cbreak
     old = None
     if os.name != 'nt':
         import termios, tty
         try:
             old = termios.tcgetattr(fd)
             tty.setcbreak(fd)
-        except termios.error:
+        except (termios.error, ValueError):  # ValueError — если fd не настоящий
             old = None
     sys.stdout.write("\033[?25l\033[2J")
     fw = None
@@ -182,6 +188,13 @@ def main():
             time.sleep(0.03)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         if old is not None:
             import termios

@@ -31,3 +31,16 @@ jobs:
 
       - name: Launcher smoke test
         run: printf 'q\n' | python main.py
+
+      - name: Headless smoke test (closed stdin, all animations)
+        run: |
+          for f in *.py; do
+            [ "$f" = main.py ] && continue
+            code=0
+            timeout 1 python3 "$f" <&- >/dev/null 2>&1 || code=$?
+            if [ "$code" -ne 124 ]; then
+              echo "::error::$f exited with code $code (expected timeout 124)"
+              exit 1
+            fi
+          done
+          timeout 2 python3 main.py <&- >/dev/null

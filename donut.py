@@ -1,4 +1,4 @@
-import math, time, sys
+import math, os, time, sys
 
 def main():
     w, h = 80, 22  # фиксированный размер как в оригинале
@@ -45,6 +45,13 @@ def main():
             time.sleep(0.03)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         sys.stdout.write('\033[0m\033[?25h\n')
 
