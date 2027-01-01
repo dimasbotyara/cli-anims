@@ -42,9 +42,9 @@ def bar(frac, width=20, ch="|"):
 def main():
     try:
         sz = os.get_terminal_size()
-        w, h = sz.columns, sz.lines
+        h = sz.lines
     except OSError:
-        w, h = 100, 28
+        h = 28
     n_cores = 8
     HEADER_H = 15  # служебных строк в кадре до списка процессов
     cores = [random.uniform(0, 30) for _ in range(n_cores)]
@@ -106,6 +106,13 @@ def main():
             time.sleep(0.3)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         sys.stdout.write("\033[0m\033[?25h\n")
 

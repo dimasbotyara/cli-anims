@@ -14,7 +14,7 @@ MAX = len(PALETTE) - 1
 def main():
     try:
         sz = os.get_terminal_size()
-        w, h = sz.columns, sz.lines - 1
+        w, h = max(1, sz.columns), max(1, sz.lines - 1)
     except OSError:
         w, h = 80, 24
 
@@ -32,7 +32,7 @@ def main():
             # ресайз: буфер пересоздаётся под новый размер
             try:
                 sz = os.get_terminal_size()
-                nw, nh = sz.columns, sz.lines - 1
+                nw, nh = max(1, sz.columns), max(1, sz.lines - 1)
             except OSError:
                 nw, nh = 80, 24
             if (nw, nh) != (w, h):
@@ -62,6 +62,13 @@ def main():
             time.sleep(0.045)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         sys.stdout.write("\033[0m\033[?25h\n")
 

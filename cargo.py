@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Фейковый `cargo build` — с большой базой пакетов и настоящими цветами cargo."""
 
+import os
 import random
 import sys
 import time
@@ -229,9 +230,19 @@ def main():
         sys.stdout.write(RESET + "\n")
         print(f"{RED}error{RESET}: build interrupted")
         sys.exit(130)
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
-        sys.stdout.write(RESET)
-        sys.stdout.flush()
+        try:
+            sys.stdout.write(RESET)
+            sys.stdout.flush()
+        except OSError:
+            pass
 
 
 if __name__ == "__main__":

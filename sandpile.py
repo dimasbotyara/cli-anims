@@ -130,14 +130,11 @@ class Sandpile:
 
 
 def main():
-    last = time.monotonic()
     size = None
     sp = None
     sys.stdout.write("\033[?25l\033[2J")
     try:
         while True:
-            now = time.monotonic()
-            last = now
             try:
                 sz = os.get_terminal_size()
                 w, h = max(5, sz.columns), max(3, sz.lines)
@@ -155,6 +152,13 @@ def main():
             time.sleep(0.035)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         sys.stdout.write("\033[0m\033[?25h\n")
 

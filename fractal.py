@@ -1,4 +1,4 @@
-import math, time, sys, os
+import math, sys, os
 
 CX = -0.7436438870371587   # "Seahorse Valley"
 CY =  0.1318259042053119
@@ -58,6 +58,13 @@ def main():
                 zoom = 0.8
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         sys.stdout.write('\033[0m\033[?25h\n')
 

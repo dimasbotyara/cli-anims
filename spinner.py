@@ -98,7 +98,7 @@ class Keyboard:
                 self.fd = sys.stdin.fileno()
                 self.old = termios.tcgetattr(self.fd)
                 tty.setcbreak(self.fd)
-            except termios.error:
+            except Exception:
                 self.old = None
         return self
     def __exit__(self, *a):
@@ -234,6 +234,13 @@ class App:
                     time.sleep(0.07)
         except KeyboardInterrupt:
             pass
+        except BrokenPipeError:
+            # читатель пайпа закрылся — тихо уходим в /dev/null,
+            # иначе интерпретатор ругнётся при завершении
+            try:
+                os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+            except OSError:
+                pass
         finally:
             sys.stdout.write(RESET + "\033[?25h\033[?1049l")
             sys.stdout.flush()

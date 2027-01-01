@@ -15,7 +15,10 @@ def read_key():
             return None
         return msvcrt.getwch().lower()
     import select
-    fd = sys.stdin.fileno()
+    try:
+        fd = sys.stdin.fileno()
+    except (AttributeError, ValueError, OSError):
+        return None  # нет stdin — клавиш не будет
     if not select.select([fd], [], [], 0)[0]:
         return None
     data = os.read(fd, 32)
@@ -75,7 +78,6 @@ class Traffic:
     def step(self, dt):
         self.t += dt
         ns, ew = signals(self.t)
-        w, h = self.w, self.h
         # спавн по четырём направлениям, если у края свободно
         for d in range(4):
             if random.random() < dt * 0.5:
@@ -196,14 +198,17 @@ class Traffic:
 
 
 def main():
-    fd = sys.stdin.fileno()
+    try:
+        fd = sys.stdin.fileno()
+    except (AttributeError, ValueError, OSError):
+        fd = -1  # stdin закрыт/отсутствует — без клавиш и cbreak
     old = None
     if os.name != 'nt':
         import termios, tty
         try:
             old = termios.tcgetattr(fd)
             tty.setcbreak(fd)
-        except termios.error:
+        except (termios.error, ValueError):  # ValueError — если fd не настоящий
             old = None
     sys.stdout.write("\033[?25l\033[2J")
     tf = None
@@ -217,7 +222,7 @@ def main():
             last = now
             try:
                 sz = os.get_terminal_size()
-                w, h = sz.columns, sz.lines
+                w, h = max(6, sz.columns), max(4, sz.lines)
             except OSError:
                 w, h = 80, 24
             if tf is None or (w, h) != last_size:
@@ -237,6 +242,13 @@ def main():
             time.sleep(0.035)
     except KeyboardInterrupt:
         pass
+    except BrokenPipeError:
+        # читатель пайпа закрылся — тихо уходим в /dev/null,
+        # иначе интерпретатор ругнётся при завершении
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except OSError:
+            pass
     finally:
         if old is not None:
             import termios
